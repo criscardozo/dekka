@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>__BUNDLE_ID__</string>
+	<key>CFBundleName</key>
+	<string>Dekka</string>
+	<key>CFBundleDisplayName</key>
+	<string>Dekka</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleExecutable</key>
+	<string>Dekka</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>__VERSION__</string>
+	<key>CFBundleVersion</key>
+	<string>__BUILD__</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.4</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Dekka muestra tus próximas reuniones en el iPad y detecta si estás en una.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Los botones del dashboard pueden controlar otras apps (música, micrófono, etc.).</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Dekka sirve el dashboard al iPad y al celular en tu red local.</string>
+</dict>
+</plist>

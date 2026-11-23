@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0d10">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon-precomposed" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <title>¿En reunión?</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #0b0d10;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      transition: background-color 0.6s;
+    }
+    body.call { background: #b3261e; }
+    body.meeting { background: #c25e00; }
+    body.free { background: #146c2e; }
+    body.offline { background: #3c4043; }
+    .label { font-size: 13vw; font-weight: 800; line-height: 1.05; letter-spacing: -1px; }
+    .detail { font-size: 6vw; margin-top: 4vh; opacity: 0.92; }
+    .sub { font-size: 4.2vw; margin-top: 2vh; opacity: 0.75; }
+    .clock { position: fixed; top: 16px; right: 20px; font-size: 18px; opacity: 0.7; }
+    @media (orientation: landscape) {
+      .label { font-size: 10vw; }
+      .detail { font-size: 4vw; }
+      .sub { font-size: 3vw; }
+    }
+  </style>
+</head>
+<body class="offline">
+  <div id="clock" class="clock"></div>
+  <div id="label" class="label">…</div>
+  <div id="detail" class="detail"></div>
+  <div id="sub" class="sub"></div>
+
+  <script src="common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var H = window.Hub;
+      function $(id) { return document.getElementById(id); }
+      var meeting = null;
+
+      function render() {
+        $('clock').textContent = H.hhmm(H.now());
+        if (!meeting) return;
+        var m = meeting;
+        if (m.status === 'call') {
+          document.body.className = 'call';
+          $('label').textContent = 'EN LLAMADA';
+          $('detail').textContent = m.title || (m.cameraActive ? 'Con cámara' : 'Micrófono abierto');
+          $('sub').textContent = m.until ? 'Hasta las ' + H.hhmm(m.until) : '';
+        } else if (m.status === 'meeting') {
+          document.body.className = 'meeting';
+          $('label').textContent = 'EN REUNIÓN';
+          $('detail').textContent = m.title || '';
+          $('sub').textContent = m.until ? 'Hasta las ' + H.hhmm(m.until) + ' (' + H.untilText(m.until).replace('en ', 'faltan ') + ')' : '';
+        } else {
+          document.body.className = 'free';
+          $('label').textContent = 'LIBRE';
+          $('detail').textContent = m.next ? 'Próxima: ' + m.next.title : 'Sin reuniones próximas';
+          $('sub').textContent = m.next ? H.hhmm(m.next.start) + ' · ' + H.untilText(m.next.start) : '';
+        }
+      }
+
+      H.connect(function (state) {
+        meeting = state.meeting;
+        render();
+      }, function (online, message) {
+        if (online) return;
+        document.body.className = 'offline';
+        $('label').textContent = 'Sin conexión';
+        $('detail').textContent = message || 'No llego a la Mac';
+        $('sub').textContent = '';
+        meeting = null;
+      });
+
+      setInterval(render, 15000);
+      render();
+
+      // Keep the phone screen on while this page is open (Chrome on Android).
+      function keepAwake() {
+        if (navigator.wakeLock && document.visibilityState === 'visible') {
+          navigator.wakeLock.request('screen').catch(function () { /* not allowed over http */ });
+        }
+      }
+      document.addEventListener('visibilitychange', keepAwake);
+      keepAwake();
+    })();
+  </script>
+</body>
+</html>
