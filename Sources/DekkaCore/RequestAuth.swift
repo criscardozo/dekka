@@ -2,10 +2,15 @@ import Foundation
 
 /// Who may call a route.
 public enum RouteAccess {
-    /// The token, or a local tool on this Mac (the Claude Code hook, curl).
+    /// The token, from anywhere. The default for anything that reveals state or
+    /// runs actions: otherwise any local process, even one without Full Disk Access
+    /// or belonging to another user, could read notifications through Dekka.
+    case token
+    /// The token, or a local tool on this Mac. Only for the Claude Code hook,
+    /// which posts status and reads nothing back.
     case tokenOrLocalTool
-    /// Only a local tool on this Mac; the token is not enough.
-    case localToolOnly
+    /// The token, and only from a local tool on this Mac.
+    case tokenAndLocalTool
 }
 
 /// Decides whether a request may go through.
@@ -22,9 +27,11 @@ public enum RequestAuth {
         _ request: HTTPRequest, isLoopback: Bool, token: String, access: RouteAccess
     ) -> Bool {
         let local = isLocalTool(request, isLoopback: isLoopback)
+        let hasToken = carriesToken(request, token: token)
         switch access {
-        case .localToolOnly: return local
-        case .tokenOrLocalTool: return local || carriesToken(request, token: token)
+        case .token: return hasToken
+        case .tokenOrLocalTool: return local || hasToken
+        case .tokenAndLocalTool: return local && hasToken
         }
     }
 

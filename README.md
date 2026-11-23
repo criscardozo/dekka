@@ -260,16 +260,20 @@ The starter keypad: Trabajo, No molestar, Sin foco (Focus Shortcuts), Mic on/off
 | `GET /api/state` | token | state as JSON (polling fallback) |
 | `POST /api/action/{id}` | token | run a button |
 | `POST /claude` | token or local tool | Claude Code hook events |
-| `GET /api/debug/notifications` | local tool only | raw keys of the newest notification records |
+| `GET /api/debug/notifications` | token, from a local tool | raw keys of the newest notification records |
 
-The token goes in `?token=` or `Authorization: Bearer`. A local tool on the Mac
-itself (the Claude Code hook, `curl`) can skip it on every route. To count as
-one, a request must come over loopback, carry a `Host` of `localhost`,
-`127.0.0.1` or `[::1]`, and carry no `Origin` header. A loopback socket alone is
-not enough: any web page open on the Mac can send requests to localhost (CSRF),
-and a page whose domain re-resolves to 127.0.0.1 can read the answers (DNS
-rebinding). Browsers give themselves away through `Origin` or through their own
-domain in `Host`, so they need the token like any other client.
+The token goes in `?token=` or `Authorization: Bearer`, and every route that
+reveals state or runs an action needs it, even from the Mac itself. Otherwise any
+local process could read notifications through Dekka without Full Disk Access of
+its own, including processes of another user on the same Mac.
+
+The one exception is `POST /claude`, so the hook needs no secret. It only takes
+status in and reads nothing back. A request counts as a local tool when it comes
+over loopback, carries a `Host` of `localhost`, `127.0.0.1` or `[::1]`, and has no
+`Origin` header. A loopback socket alone is not enough: a web page open on the Mac
+can post to localhost (CSRF), and a page whose domain re-resolves to 127.0.0.1 can
+read the answers (DNS rebinding). Browsers give themselves away through `Origin`
+or through their own domain in `Host`.
 
 ## Project layout
 

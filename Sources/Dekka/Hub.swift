@@ -153,7 +153,7 @@ final class Hub {
 
     // MARK: HTTP
 
-    private func authorized(_ request: HTTPRequest, _ client: ClientConnection, _ access: RouteAccess = .tokenOrLocalTool) -> Bool {
+    private func authorized(_ request: HTTPRequest, _ client: ClientConnection, _ access: RouteAccess = .token) -> Bool {
         RequestAuth.allows(request, isLoopback: client.isLoopback, token: token, access: access)
     }
 
@@ -189,7 +189,7 @@ final class Hub {
             }
 
         case ("POST", "/claude"):
-            guard authorized(request, client) else { return client.respond(.text("Token inválido", status: 401)) }
+            guard authorized(request, client, .tokenOrLocalTool) else { return client.respond(.text("Token inválido", status: 401)) }
             guard let event = try? JSONDecoder().decode(ClaudeHookEvent.self, from: request.body) else {
                 return client.respond(.text("JSON inválido", status: 400))
             }
@@ -198,7 +198,7 @@ final class Hub {
             client.respond(HTTPResponse(status: 204))
 
         case ("GET", "/api/debug/notifications"):
-            guard authorized(request, client, .localToolOnly) else { return client.respond(.text("Solo desde esta Mac", status: 403)) }
+            guard authorized(request, client, .tokenAndLocalTool) else { return client.respond(.text("Solo desde esta Mac", status: 403)) }
             client.respond(.json(notifications.debugDump()))
 
         case ("GET", _):

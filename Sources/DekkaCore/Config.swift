@@ -60,12 +60,12 @@ public struct HubConfig: Codable, Equatable {
                              action: .init(type: .applescript, script: """
                              set current to input volume of (get volume settings)
                              if current > 0 then
-                                 do shell script "echo " & current & " > /tmp/dekka-mic"
+                                 do shell script "echo " & current & " > \\"$(getconf DARWIN_USER_TEMP_DIR)dekka-mic\\""
                                  set volume input volume 0
                                  return "muted"
                              else
                                  try
-                                     set previous to (do shell script "cat /tmp/dekka-mic") as integer
+                                     set previous to (do shell script "cat \\"$(getconf DARWIN_USER_TEMP_DIR)dekka-mic\\"") as integer
                                  on error
                                      set previous to 75
                                  end try

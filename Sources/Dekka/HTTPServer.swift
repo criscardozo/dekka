@@ -86,16 +86,30 @@ final class ClientConnection {
         receive(onRequest: onRequest)
     }
 
+    /// One request per connection (`Connection: close`). Once it has been parsed,
+    /// anything else the client sends is discarded rather than buffered, so neither
+    /// a pipelined second request nor a chatty SSE client can grow memory.
+    private var handledRequest = false
+
     private func receive(onRequest: @escaping (HTTPRequest) -> Void) {
         nw.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
             guard let self else { return }
-            if let data { self.buffer.append(data) }
-            if !self.isStreaming {
+            if let data, !self.handledRequest {
+                self.buffer.append(data)
+                // The parser caps headers at 64 KB and bodies at 1 MB; this is the
+                // backstop for anything it has not rejected yet.
+                if self.buffer.count > HTTPParser.maxBodyBytes + 64 * 1024 {
+                    self.buffer.removeAll()
+                    self.respond(.text("Request too large", status: 400))
+                    return
+                }
                 switch HTTPParser.parse(self.buffer) {
                 case .complete(let request):
-                    self.buffer.removeAll()
+                    self.handledRequest = true
+                    self.buffer = Data()
                     onRequest(request)
                 case .invalid:
+                    self.buffer.removeAll()
                     self.respond(.text("Bad request", status: 400))
                     return
                 case .incomplete:

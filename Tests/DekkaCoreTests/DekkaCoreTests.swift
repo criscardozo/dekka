@@ -255,47 +255,52 @@ private func event(
         return HTTPRequest(method: "POST", path: "/claude", query: query, headers: headers)
     }
 
-    @Test func localToolSkipsTheToken() {
+    func allows(_ r: HTTPRequest, loopback: Bool = true, _ access: RouteAccess) -> Bool {
+        RequestAuth.allows(r, isLoopback: loopback, token: token, access: access)
+    }
+
+    @Test func localToolSkipsTheTokenOnlyForTheHook() {
         for host in ["localhost:8787", "127.0.0.1:8787", "[::1]:8787", "LOCALHOST", "localhost.:8787"] {
-            #expect(RequestAuth.allows(request(host: host), isLoopback: true, token: token, access: .tokenOrLocalTool), "\(host)")
-            #expect(RequestAuth.allows(request(host: host), isLoopback: true, token: token, access: .localToolOnly), "\(host)")
+            #expect(allows(request(host: host), .tokenOrLocalTool), "\(host)")
+            // State, events, actions and debug reveal data: a local process
+            // without Full Disk Access must not read notifications through us.
+            #expect(!allows(request(host: host), .token), "\(host)")
+            #expect(!allows(request(host: host), .tokenAndLocalTool), "\(host)")
+            #expect(allows(request(host: host, query: ["token": token]), .tokenAndLocalTool), "\(host)")
         }
     }
 
-    @Test func browserPageOnThisMacNeedsTheToken() {
+    @Test func browserPageOnThisMacIsNotALocalTool() {
         // CSRF: a page posting to localhost always sends Origin.
-        let csrf = request(origin: "https://evil.example")
-        #expect(!RequestAuth.allows(csrf, isLoopback: true, token: token, access: .tokenOrLocalTool))
-        #expect(!RequestAuth.allows(request(origin: "null"), isLoopback: true, token: token, access: .tokenOrLocalTool))
+        #expect(!allows(request(origin: "https://evil.example"), .tokenOrLocalTool))
+        #expect(!allows(request(origin: "null"), .tokenOrLocalTool))
         // DNS rebinding: loopback socket, but the page's own domain in Host.
-        let rebinding = request(host: "evil.example:8787")
-        #expect(!RequestAuth.allows(rebinding, isLoopback: true, token: token, access: .tokenOrLocalTool))
-        #expect(!RequestAuth.allows(rebinding, isLoopback: true, token: token, access: .localToolOnly))
-        #expect(!RequestAuth.allows(request(host: nil), isLoopback: true, token: token, access: .tokenOrLocalTool))
+        #expect(!allows(request(host: "evil.example:8787"), .tokenOrLocalTool))
+        #expect(!allows(request(host: "evil.example:8787", query: ["token": token]), .tokenAndLocalTool))
+        #expect(!allows(request(host: nil), .tokenOrLocalTool))
     }
 
     @Test func ourOwnPagesOnThisMacPassWithTheToken() {
-        let page = request(origin: "http://localhost:8787", query: ["token": token])
-        #expect(RequestAuth.allows(page, isLoopback: true, token: token, access: .tokenOrLocalTool))
+        #expect(allows(request(origin: "http://localhost:8787", query: ["token": token]), .token))
     }
 
     @Test func lanNeedsTheRightToken() {
-        let lan = { (r: HTTPRequest) in RequestAuth.allows(r, isLoopback: false, token: self.token, access: .tokenOrLocalTool) }
+        let lan = { (r: HTTPRequest) in self.allows(r, loopback: false, .token) }
         #expect(!lan(request(host: "192.168.0.9:8787")))
-        #expect(!lan(request(host: "localhost:8787")))  // a spoofed Host does not make it local
         #expect(!lan(request(host: "192.168.0.9:8787", query: ["token": "secret-tokeX"])))
         #expect(!lan(request(host: "192.168.0.9:8787", query: ["token": "secret"])))
         #expect(lan(request(host: "192.168.0.9:8787", query: ["token": token])))
         #expect(lan(request(host: "192.168.0.9:8787", bearer: token)))
+        // A spoofed Host does not make a LAN request local.
+        #expect(!allows(request(host: "localhost:8787"), loopback: false, .tokenOrLocalTool))
     }
 
     @Test func tokenIsNotEnoughForLocalOnlyRoutes() {
-        let lan = request(host: "192.168.0.9:8787", query: ["token": token])
-        #expect(!RequestAuth.allows(lan, isLoopback: false, token: token, access: .localToolOnly))
+        #expect(!allows(request(host: "192.168.0.9:8787", query: ["token": token]), loopback: false, .tokenAndLocalTool))
     }
 
     @Test func emptyConfiguredTokenLetsNobodyIn() {
         let r = request(host: "192.168.0.9:8787", query: ["token": ""])
-        #expect(!RequestAuth.allows(r, isLoopback: false, token: "", access: .tokenOrLocalTool))
+        #expect(!RequestAuth.allows(r, isLoopback: false, token: "", access: .token))
     }
 }
