@@ -193,6 +193,16 @@ private func event(
         #expect(StaticFiles.resolve(path: "/.git/config", root: root) == nil)
     }
 
+    @Test func staticFilesServeOnlyPageAssets() {
+        let root = URL(fileURLWithPath: "/srv/web")
+        #expect(StaticFiles.resolve(path: "/icons/icon-192.png", root: root) != nil)
+        #expect(StaticFiles.resolve(path: "/manifest.webmanifest", root: root) != nil)
+        #expect(StaticFiles.resolve(path: "/dashboard.CSS", root: root) != nil)
+        #expect(StaticFiles.resolve(path: "/README.md", root: root) == nil)
+        #expect(StaticFiles.resolve(path: "/dashboard.js~", root: root) == nil)
+        #expect(StaticFiles.resolve(path: "/notes", root: root) == nil)
+    }
+
     @Test func responseHasLengthAndStatusLine() {
         let data = HTTPResponse.text("hola", status: 404).serialized()
         let text = String(decoding: data, as: UTF8.self)
@@ -209,6 +219,13 @@ private func event(
         #expect(decoded == config)
         #expect(config.token?.count == 20)
         #expect(!config.effectiveButtons.isEmpty)
+    }
+
+    @Test func olderConfigWithRemovedFieldsStillLoads() throws {
+        let json = #"{"maxNotifications": 30, "port": 9000}"#
+        let config = try JSONDecoder().decode(HubConfig.self, from: Data(json.utf8))
+        #expect(config.effectivePort == 9000)
+        #expect(config.keepAwake == nil)
     }
 
     @Test func emptyFileGetsDefaults() throws {
@@ -302,5 +319,93 @@ private func event(
     @Test func emptyConfiguredTokenLetsNobodyIn() {
         let r = request(host: "192.168.0.9:8787", query: ["token": ""])
         #expect(!RequestAuth.allows(r, isLoopback: false, token: "", access: .token))
+    }
+}
+
+@Suite struct NotificationSummaryTests {
+    func item(_ id: Int64, _ bundle: String, _ name: String, at date: Int64) -> NotificationItem {
+        NotificationItem(id: id, bundleID: bundle, appName: name, title: "t", subtitle: "", body: "b", date: date)
+    }
+
+    @Test func countsEveryNotificationPerAppNewestAppFirst() {
+        var items: [NotificationItem] = []
+        for i in 0..<40 { items.append(item(Int64(i), "com.microsoft.teams2", "Microsoft Teams", at: 1_000 + Int64(i))) }
+        for i in 0..<25 { items.append(item(Int64(100 + i), "com.tinyspeck.slackmacgap", "Slack", at: 5_000 + Int64(i))) }
+        items.append(item(200, "net.whatsapp.WhatsApp", "WhatsApp", at: 3_000))
+        let info = NotificationSummary.summarize(items)
+        #expect(info.available)
+        #expect(info.total == 66)
+        #expect(info.apps.map(\.name) == ["Slack", "WhatsApp", "Microsoft Teams"])
+        #expect(info.apps.map(\.count) == [25, 1, 40])
+        #expect(info.apps.reduce(0) { $0 + $1.count } == info.total)
+        #expect(info.apps.first?.latest == 5_024)
+    }
+
+    @Test func hiddenAppsMatchBundleIDOrNameIgnoringCase() {
+        let items = [
+            item(1, "org.mozilla.firefox", "Firefox", at: 10),
+            item(2, "com.example.usage", "Claude Usage", at: 20),
+            item(3, "net.whatsapp.WhatsApp", "WhatsApp", at: 30),
+        ]
+        let info = NotificationSummary.summarize(items, hidden: ["ORG.MOZILLA.FIREFOX", " claude usage ", ""])
+        #expect(info.total == 1)
+        #expect(info.apps.map(\.bundleID) == ["net.whatsapp.WhatsApp"])
+    }
+
+    @Test func macOSHousekeepingIsAlwaysLeftOut() {
+        let items = [
+            item(1, "com.apple.BTMNotificationAgent", "BTMNotificationAgent", at: 10),
+            item(2, "com.tinyspeck.slackmacgap", "Slack", at: 20),
+        ]
+        #expect(NotificationSummary.summarize(items).apps.map(\.name) == ["Slack"])
+    }
+
+    @Test func stateCarriesNoMessageText() throws {
+        let info = NotificationSummary.summarize([item(1, "a.b", "Secret App", at: 1)])
+        let json = String(decoding: try JSONEncoder().encode(info), as: UTF8.self)
+        #expect(!json.contains("\"body\""))
+        #expect(!json.contains("\"title\""))
+    }
+}
+
+@Suite struct ButtonAvailabilityTests {
+    let focus = ButtonConfig(id: "f", label: "Trabajo", icon: "💼", action: .init(type: .shortcut, name: "Foco Trabajo"))
+    let open = ButtonConfig(id: "o", label: "Cal", icon: nil, action: .init(type: .open, target: "/x"))
+
+    @Test func missingShortcutDimsTheButton() {
+        let info = focus.info(knownShortcuts: ["Otra cosa"])
+        #expect(info.unavailable?.contains("Foco Trabajo") == true)
+    }
+
+    @Test func existingShortcutMatchesIgnoringCase() {
+        #expect(focus.info(knownShortcuts: ["foco trabajo"]).unavailable == nil)
+    }
+
+    @Test func unknownListingOrOtherTypesAreNeverDimmed() {
+        #expect(focus.info(knownShortcuts: nil).unavailable == nil)
+        #expect(open.info(knownShortcuts: []).unavailable == nil)
+    }
+}
+
+@Suite struct KeepAwakeTests {
+    @Test func daytimeWindow() {
+        let w = KeepAwakeConfig(from: 8, to: 20)
+        #expect(!w.covers(hour: 7))
+        #expect(w.covers(hour: 8))
+        #expect(w.covers(hour: 19))
+        #expect(!w.covers(hour: 20))
+    }
+
+    @Test func windowAcrossMidnight() {
+        let w = KeepAwakeConfig(from: 22, to: 6)
+        #expect(w.covers(hour: 23))
+        #expect(w.covers(hour: 0))
+        #expect(w.covers(hour: 5))
+        #expect(!w.covers(hour: 6))
+        #expect(!w.covers(hour: 12))
+    }
+
+    @Test func sameHourMeansAllDay() {
+        #expect((0..<24).allSatisfy { KeepAwakeConfig(from: 9, to: 9).covers(hour: $0) })
     }
 }

@@ -88,7 +88,11 @@
           document.body.className = 'free';
           $('label').textContent = 'LIBRE';
           $('detail').textContent = m.next ? 'Próxima: ' + m.next.title : 'Sin reuniones próximas';
-          $('sub').textContent = m.next ? H.hhmm(m.next.start) + ' · ' + H.untilText(m.next.start) : '';
+          // "09:45 · en 25 min" when close, otherwise "mañana 09:45".
+          var soon = m.next && m.next.start - H.now() < 3 * 3600000;
+          $('sub').textContent = !m.next ? '' : soon
+            ? H.hhmm(m.next.start) + ' · ' + H.whenText(m.next.start)
+            : H.whenText(m.next.start);
         }
       }
 

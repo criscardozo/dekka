@@ -19,7 +19,15 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-body.night #app { opacity: 0.45; }
+/* Night (23:00–07:00): dimmed; "quiet" keeps only the clock and the status.
+   A tap shows everything for a minute (dashboard.js). */
+body.night #app { opacity: 0.5; }
+.quiet .card-weather, .quiet .row-main, .quiet .keypad { display: none; }
+.quiet .row-top { height: auto; -webkit-flex: 1; flex: 1; margin-bottom: 0; }
+.quiet .card-clock { -webkit-flex: 1.4; flex: 1.4; -webkit-align-items: center; align-items: center; }
+.quiet .time { font-size: 168px; letter-spacing: -5px; }
+.quiet .date { font-size: 28px; }
+.quiet .status-label { font-size: 56px; }
 
 #app {
   height: 100%;
@@ -52,10 +60,13 @@ body.night #app { opacity: 0.45; }
   text-align: center;
 }
 
-.muted { color: #6b727b; font-size: 20px; }
-.big-icon { font-size: 44px; line-height: 1; margin-bottom: 10px; color: #6b727b; }
+/* Secondary text: #9aa0a6 is 6.7:1 on the cards, readable from across the desk
+   (the earlier #6b727b was 3.7:1). */
+.muted { color: #9aa0a6; font-size: 20px; }
+.small { font-size: 17px; line-height: 1.3; }
+.big-icon { font-size: 44px; line-height: 1; margin-bottom: 10px; color: #9aa0a6; }
 .big-number { font-size: 64px; font-weight: 300; line-height: 1; }
-.card-foot { margin-top: auto; padding-top: 8px; font-size: 16px; color: #6b727b; }
+.card-foot { margin-top: auto; padding-top: 8px; font-size: 16px; color: #9aa0a6; }
 
 .chip {
   display: inline-block;
@@ -68,7 +79,7 @@ body.night #app { opacity: 0.45; }
   -webkit-align-self: flex-start; align-self: flex-start;
 }
 
-.one-line, .status-detail, .app-name, .session-name {
+.one-line, .status-detail, .status-sub, .app-name, .session-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,7 +101,8 @@ body.night #app { opacity: 0.45; }
   -webkit-justify-content: center; justify-content: center;
 }
 .status-label { font-size: 46px; font-weight: 700; line-height: 1.05; }
-.status-detail { font-size: 22px; margin-top: 8px; opacity: 0.85; }
+.status-detail { font-size: 22px; margin-top: 8px; opacity: 0.9; }
+.status-sub { font-size: 18px; margin-top: 4px; opacity: 0.75; }
 .tone-free { background: #10291a; color: #81c995; }
 .tone-meeting { background: #33260a; color: #fdd663; }
 .tone-call { background: #4a1414; color: #ffb4ab; -webkit-animation: pulse 2s infinite; animation: pulse 2s infinite; }
@@ -140,7 +152,7 @@ body.night #app { opacity: 0.45; }
 .tile-time { font-size: 26px; font-weight: 600; line-height: 1; }
 .tile-now .tile-time { color: #81c995; }
 .tile-countdown { font-size: 15px; color: #fdd663; margin-top: 4px; }
-.tile-day { font-size: 15px; color: #7c838c; margin-top: 4px; }
+.tile-day { font-size: 15px; color: #9aa0a6; margin-top: 4px; }
 .tile-main { -webkit-flex: 1; flex: 1; min-width: 0; }
 .tile-title {
   font-size: 21px;
@@ -200,7 +212,7 @@ body.night #app { opacity: 0.45; }
 .tone-alert { background: #3a2a06; color: #fdd663; box-shadow: inset 0 0 0 2px #f9ab00; }
 .tone-turn { background: #13223a; color: #a8c7fa; }
 .tone-busy { color: #9aa0a6; }
-.tone-idle { color: #6b727b; }
+.tone-idle { color: #9aa0a6; }
 
 .session {
   display: -webkit-flex; display: flex;
@@ -234,10 +246,12 @@ body.night #app { opacity: 0.45; }
 }
 .key:active { background: #262b33; -webkit-transform: scale(0.96); transform: scale(0.96); }
 .key-icon { font-size: 34px; line-height: 1; }
-.key-label { font-size: 13px; color: #9aa0a6; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
+.key-label { font-size: 15px; color: #bdc1c6; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
 .key-busy { background: #1f2a3a; }
 .key-ok { background: #10291a; }
 .key-error { background: #3a1414; }
+/* Cannot work yet (its Shortcut is missing): visibly off, explains itself on tap. */
+.key-off { opacity: 0.35; }
 
 /* ---------- Overlay ---------- */
 
@@ -265,6 +279,7 @@ body.night #app { opacity: 0.45; }
   .date { font-size: 18px; }
   .status-label { font-size: 34px; }
   .status-detail { font-size: 18px; }
+  .status-sub { font-size: 15px; }
   .weather-temp { font-size: 44px; }
   .weather-icon { font-size: 38px; }
   .row-main { -webkit-flex-direction: column; flex-direction: column; }

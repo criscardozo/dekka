@@ -65,7 +65,8 @@ CSS variables or flex `gap`. They work on whatever Safari the iPad is stuck on.
 
 **Server-Sent Events, not WebSockets.** `EventSource` exists on every iOS version
 an old iPad can run and reconnects by itself. If it keeps failing, the page falls
-back to polling `/api/state` every 3 s.
+back to polling `/api/state` every 3 s, and goes back to the stream once the hub
+answers again (at most once a minute).
 
 **A small hand-rolled HTTP server** on Network.framework instead of a web
 framework: a few LAN clients, no dependencies, full control over streaming.
@@ -101,6 +102,10 @@ It is SQLite (tables `record` and `app`, a binary plist per row, the text under
 `req.titl`, `req.subt` and `req.body`) and needs **Full Disk Access**. Clearing a
 notification deletes its row, so the table is exactly "pending". The Mac's own
 notifications (Slack, Mail…) come from the same place.
+
+The dashboard shows a count per app, never the text: titles and bodies stay on
+the Mac. `hiddenNotificationApps` in the config leaves noisy apps out of the count
+(macOS's own "background item added" notices are always left out).
 
 The format is undocumented and Apple changes it between macOS releases. This is
 the riskiest part of the project. `GET /api/debug/notifications` (from the Mac
@@ -179,8 +184,9 @@ icons in `apps/web/icons/` and a preview sheet at `apps/macos/build/icon-preview
 
 ## Setup checklist
 
-1. **Install**: `apps/macos/build-app.sh --install`. Menu bar → *Abrir al iniciar
-   sesión* to start it at login.
+1. **Install**: `apps/macos/build-app.sh --install`. The first launch turns on
+   *Abrir al iniciar sesión*, so the hub is there after a restart; untick it in
+   the menu to opt out.
 2. **Calendar**: accept the prompt (or menu → Permisos → Calendario).
 3. **Full Disk Access**: System Settings → Privacy & Security → Full Disk Access →
    add `~/Applications/Dekka.app`, then quit and reopen it. Turns on notifications
@@ -189,7 +195,9 @@ icons in `apps/web/icons/` and a preview sheet at `apps/macos/build/icon-preview
 5. **Weather**: set `"weather": { "place": "…" }` in the config, then menu →
    *Recargar configuración*.
 6. **Focus Shortcuts**: create `Foco Trabajo`, `Foco No molestar` and
-   `Foco apagado`, each with the "Set Focus" action.
+   `Foco apagado`, each with the "Set Focus" action. Until a button's Shortcut
+   exists, the keypad shows it dimmed and says so on tap; it lights up within two
+   minutes of the Shortcut being created.
 7. **Claude Code hooks**: see below.
 8. **Devices**: menu → *Conectar iPad y celular (QR)…*
    - **iPad**: open the URL in Safari → Share → Add to Home Screen. Then Settings →
@@ -203,7 +211,11 @@ The token travels in the URL on purpose: a home-screen web app on iOS has storag
 separate from Safari's, so the saved URL itself must carry it. (That is also why the
 web manifest sets no `start_url`.)
 
-The dashboard dims between 23:00 and 07:00.
+Between 23:00 and 07:00 the dashboard shows only the clock and the status,
+dimmed. A tap brings everything back for a minute.
+
+Optionally, `keepAwake` in the config keeps the Mac from idle-sleeping during set
+hours while a client is connected; otherwise a sleeping Mac freezes the dashboard.
 
 ## Claude Code hooks
 
@@ -228,21 +240,22 @@ Add to `~/.claude/settings.json`. The paths assume the repo lives at `~/dev/pers
 Verified on this Mac (macOS 27):
 
 - Calendar via EventKit, with real events showing.
+- Notifications from the Notification Center database (macOS 27 schema as
+  expected), counted per app.
 - Auth: 401 without a token from the LAN, 200 with it. Path traversal is blocked,
   and the debug endpoint refuses LAN requests.
 - Live push over SSE. A simulated Claude hook appears on the dashboard instantly,
-  and nothing is sent while idle.
-- Unknown buttons fail cleanly. 33 logic tests pass.
+  and nothing is sent while idle. After the hub restarts, a page that fell back
+  to polling returns to the stream on its own.
+- The dashboard on the iPad mini 1 (iOS 9.3.5).
+- Unknown buttons fail cleanly; buttons whose Shortcut is missing are dimmed.
+  45 logic tests pass, and `scripts/check-es5.sh` checks the pages parse as ES5.
 
 Not verified yet:
 
-- **Notifications**: waiting on Full Disk Access to confirm that the macOS 27
-  database still matches the expected format and includes the mirrored iPhone
-  notifications.
+- Mirrored iPhone notifications specifically (only Mac apps have been seen so far).
 - Focus reading, microphone and camera detection during a real call, and buttons
   pressed for real (the Focus Shortcuts do not exist yet).
-- The iPad itself: model and iOS version unknown. If it runs iOS 12 or older, the
-  pages may need more care.
 - The Android phone.
 
 ## Ideas, not built
@@ -251,8 +264,6 @@ Not verified yet:
   the phone's status through ntfy.sh.
 - A "meeting starting soon" state, for example in the last 10 minutes before an event.
 - An Android home-screen widget for the status, if the full-screen page is not enough.
-- Keep the Mac awake while the dashboard is in use: with the Mac asleep, buttons
-  and updates stop.
 
 ## License
 

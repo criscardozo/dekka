@@ -14,10 +14,17 @@ final class Hub {
     private let focus = FocusProvider()
     let weather = WeatherProvider()
     private let actions = ActionRunner()
+    private let shortcuts = ShortcutsCatalog()
+    private let sleepGuard = SleepGuard()
     private var claude = ClaudeTracker()
+    /// Persisted, so a restart with no live session still knows the hooks work.
+    private var claudeHooksSeen: Bool {
+        get { UserDefaults.standard.bool(forKey: "claudeHookSeen") }
+        set { UserDefaults.standard.set(newValue, forKey: "claudeHookSeen") }
+    }
 
     private var events: [CalendarEvent] = []
-    private var notificationInfo = NotificationsInfo(available: false)
+    private var notificationReading = NotificationProvider.Reading(error: "Todavía no se leyó")
     private var mediaSnapshot = MediaActivityMonitor.Snapshot(micActive: false, micApps: [], cameraActive: false)
     private var focusInfo = FocusInfo(available: false)
 
@@ -50,10 +57,13 @@ final class Hub {
         refreshCalendar()
         refreshFast()
         refreshWeather()
+        refreshShortcuts()
 
         timers = [
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refreshFast() },
             Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refreshCalendar() },
+            // Picks up Shortcuts created after launch, so their buttons light up.
+            Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { [weak self] _ in self?.refreshShortcuts() },
             Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { [weak self] _ in self?.refreshWeather() },
             Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.keepAlive() },
         ]
@@ -86,6 +96,7 @@ final class Hub {
         if config.effectivePort != previousPort || serverError != nil { startServer() }
         refreshCalendar()
         refreshWeather()
+        refreshShortcuts()
         publish(force: true)
     }
 
@@ -93,10 +104,24 @@ final class Hub {
 
     private func refreshFast() {
         mediaSnapshot = media.snapshot(ignoring: Set(config.ignoredMicApps ?? []))
-        notificationInfo = notifications.read(limit: config.effectiveMaxNotifications)
+        notificationReading = notifications.read()
         focusInfo = focus.read()
         claude.prune(now: Time.ms(Date()))
+        updateSleepGuard()
         publish()
+    }
+
+    /// No idle sleep while a client is watching, within the configured hours.
+    private func updateSleepGuard() {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let wanted = !subscribers.isEmpty && (config.keepAwake?.covers(hour: hour) ?? false)
+        sleepGuard.hold(wanted)
+    }
+
+    var isKeepingAwake: Bool { sleepGuard.isHeld }
+
+    private func refreshShortcuts() {
+        shortcuts.refresh { [weak self] in self?.publish() }
     }
 
     func refreshCalendar() {
@@ -114,6 +139,8 @@ final class Hub {
         let calendarStatus: SourceStatus = calendar.isAuthorized
             ? SourceStatus(available: true)
             : SourceStatus(available: false, error: "Falta permiso de Calendario (menú de Dekka)")
+        let notificationInfo = notificationReading.error.map { NotificationsInfo(available: false, error: $0) }
+            ?? NotificationSummary.summarize(notificationReading.items, hidden: config.hiddenNotificationApps ?? [])
         return DashboardState(
             now: now,
             meeting: MeetingLogic.status(
@@ -125,9 +152,11 @@ final class Hub {
             events: upcoming,
             notifications: notificationInfo,
             weather: weather.latest,
+            weatherError: weather.latest == nil ? weather.lastError : nil,
             claude: claude.ordered,
+            claudeHooks: claudeHooksSeen,
             focus: focusInfo,
-            buttons: config.effectiveButtons.map(\.info)
+            buttons: config.effectiveButtons.map { $0.info(knownShortcuts: shortcuts.names) }
         )
     }
 
@@ -190,8 +219,12 @@ final class Hub {
             guard let button = config.button(id: id) else {
                 return client.respond(.json(ActionRunner.Outcome(ok: false, output: nil, error: ActionError.unknownButton(id).description), status: 404))
             }
-            actions.run(button.action) { outcome in
-                if !outcome.ok { NSLog("Dekka: action \(id) failed: \(outcome.error ?? "")") }
+            actions.run(button.action) { [weak self] outcome in
+                if !outcome.ok {
+                    NSLog("Dekka: action \(id) failed: \(outcome.error ?? "")")
+                    // A Shortcut may have been renamed or deleted since the last listing.
+                    if button.action.type == .shortcut { self?.refreshShortcuts() }
+                }
                 client.respond(.json(outcome))
             }
 
@@ -201,6 +234,7 @@ final class Hub {
                 return client.respond(.text("JSON inválido", status: 400))
             }
             claude.apply(event, now: Time.ms(Date()))
+            if !claudeHooksSeen { claudeHooksSeen = true }
             publish()
             client.respond(HTTPResponse(status: 204))
 

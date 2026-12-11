@@ -9,14 +9,14 @@ final class WeatherProvider {
     func refresh(config: WeatherConfig?, completion: @escaping () -> Void) {
         guard let config, config.place?.isEmpty == false || (config.latitude != nil && config.longitude != nil) else {
             latest = nil
-            lastError = "Configurá \"weather\" en config.json"
+            lastError = "Falta configurar el clima"
             completion()
             return
         }
         locate(config) { [weak self] location in
             guard let self else { return }
             guard let location else {
-                self.lastError = "No encontré la ubicación \"\(config.place ?? "")\""
+                self.lastError = "No encontré «\(config.place ?? "")»"
                 completion()
                 return
             }
@@ -27,7 +27,7 @@ final class WeatherProvider {
                         self.latest = info
                         self.lastError = nil
                     } else {
-                        self.lastError = error?.localizedDescription ?? "Respuesta inválida de Open-Meteo"
+                        self.lastError = error == nil ? "Respuesta inválida de Open-Meteo" : "Sin conexión con Open-Meteo"
                     }
                     completion()
                 }

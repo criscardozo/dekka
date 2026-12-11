@@ -65,13 +65,13 @@ final class ClientConnection {
         self.nw = nw
     }
 
-    /// Requests from this Mac itself (the Claude Code hook, debugging with curl).
     /// The client's address, for the request log.
     var remoteAddress: String {
         guard case .hostPort(let host, _) = nw.endpoint else { return "\(nw.endpoint)" }
         return "\(host)".replacingOccurrences(of: "::ffff:", with: "")
     }
 
+    /// Requests from this Mac itself (the Claude Code hook, debugging with curl).
     var isLoopback: Bool {
         guard case .hostPort(let host, _) = nw.endpoint else { return false }
         switch host {

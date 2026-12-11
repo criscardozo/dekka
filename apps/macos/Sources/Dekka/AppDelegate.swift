@@ -26,9 +26,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         hub.onStateChange = { [weak self] state in self?.setIcon(for: state.meeting.status) }
         hub.start()
+        enableLoginItemOnce()
 
         if hub.calendar.status == .notDetermined {
             hub.calendar.requestAccess { [weak self] _ in self?.hub.refreshCalendar() }
+        }
+    }
+
+    /// A hub that is not running leaves the iPad on "Sin conexión" after every
+    /// restart, so start at login is on by default. Only once: if the user turns
+    /// it off from the menu afterwards, that choice stays.
+    private func enableLoginItemOnce() {
+        let key = "loginItemDefaulted"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        if SMAppService.mainApp.status != .enabled {
+            do { try SMAppService.mainApp.register() } catch { NSLog("Dekka: login item: \(error)") }
         }
     }
 
@@ -64,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(disabled("⚠️ \(error)"))
         } else {
             menu.addItem(disabled("Dekka en el puerto \(hub.port) · \(hub.subscriberCount) conectado(s)"))
+        }
+        if hub.isKeepingAwake {
+            menu.addItem(disabled("☕︎ Manteniendo la Mac despierta"))
         }
         menu.addItem(.separator())
 

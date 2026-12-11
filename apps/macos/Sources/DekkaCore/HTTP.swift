@@ -139,7 +139,12 @@ public struct HTTPResponse {
 }
 
 public enum StaticFiles {
-    /// Maps a URL path to a file inside `root`, refusing anything that escapes it.
+    /// The only kinds of file the pages need. Anything else in the directory
+    /// (a README, an editor's backup) is not served.
+    public static let servedExtensions: Set<String> = ["html", "js", "css", "png", "svg", "ico", "webmanifest"]
+
+    /// Maps a URL path to a file inside `root`, refusing anything that escapes it
+    /// or is not a page asset.
     public static func resolve(path: String, root: URL) -> URL? {
         let aliases = ["/": "index.html", "/status": "status.html"]
         let relative = aliases[path] ?? String(path.drop(while: { $0 == "/" }))
@@ -148,7 +153,9 @@ public enum StaticFiles {
         else { return nil }
         let candidate = root.appendingPathComponent(relative).standardizedFileURL
         let rootPath = root.standardizedFileURL.path
-        guard candidate.path.hasPrefix(rootPath + "/") else { return nil }
+        guard candidate.path.hasPrefix(rootPath + "/"),
+              servedExtensions.contains(candidate.pathExtension.lowercased())
+        else { return nil }
         return candidate
     }
 }

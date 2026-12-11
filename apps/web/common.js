@@ -64,14 +64,12 @@
     return 'en ' + h + ' h' + (m ? ' ' + m + ' min' : '');
   }
 
-  /** "recién", "hace 5 min", "hace 3 h", "ayer". */
-  function agoText(ms) {
-    var minutes = Math.floor((now() - ms) / 60000);
-    if (minutes < 1) return 'recién';
-    if (minutes < 60) return 'hace ' + minutes + ' min';
-    var hours = Math.floor(minutes / 60);
-    if (hours < 24) return 'hace ' + hours + ' h';
-    return hours < 48 ? 'ayer' : 'hace ' + Math.floor(hours / 24) + ' días';
+  /** When something starts, as read from across the room: the countdown when it
+   *  is close ("en 25 min", under 3 h), otherwise the day and time ("hoy 15:00",
+   *  "mañana 09:45", "viernes 12 09:45"). A countdown of "11 h 42" says less. */
+  function whenText(ms) {
+    if (ms - now() < 3 * 3600000) return untilText(ms);
+    return dayLabel(ms).toLowerCase() + ' ' + hhmm(ms);
   }
 
   /** Builds an element. Text always goes through textContent: notification
@@ -107,8 +105,8 @@
    */
   function connect(onState, onStatus) {
     var source = null;
-    var pollTimer = null;
     var failures = 0;
+    var lastStreamAttempt = 0;
 
     function handle(state) {
       if (state && state.now) clockOffset = state.now - new Date().getTime();
@@ -120,23 +118,35 @@
       request('GET', '/api/state', function (status, body) {
         if (status === 200 && body) handle(body);
         else onStatus(false, status === 401 ? 'Token inválido: volvé a escanear el QR' : null);
-        pollTimer = setTimeout(poll, 3000);
+        // Polling is the fallback, not the destination: once the hub answers
+        // again (it may have been asleep or restarting), go back to the live
+        // stream, at most once a minute. Never with a bad token.
+        if (status === 200 && global.EventSource && new Date().getTime() - lastStreamAttempt > 60000) {
+          startStream();
+          return;
+        }
+        setTimeout(poll, 3000);
       });
     }
 
-    function startSSE() {
-      source = new EventSource('/events?token=' + encodeURIComponent(token));
-      source.onmessage = function (event) {
+    function startStream() {
+      lastStreamAttempt = new Date().getTime();
+      failures = 0;
+      var stream = new EventSource('/events?token=' + encodeURIComponent(token));
+      source = stream;
+      stream.onmessage = function (event) {
         failures = 0;
         try { handle(JSON.parse(event.data)); } catch (e) { /* ignore malformed */ }
       };
-      source.onerror = function () {
+      stream.onerror = function () {
+        if (source !== stream) return; // already replaced
         failures += 1;
         onStatus(false);
         // EventSource reconnects by itself; after repeated failures (or a 401,
-        // which closes it for good) fall back to polling, which also reports why.
-        if (failures >= 5 || source.readyState === 2) {
-          source.close();
+        // which closes it for good) poll instead, which also reports why.
+        if (failures >= 5 || stream.readyState === 2) {
+          source = null;
+          stream.close();
           poll();
         }
       };
@@ -146,9 +156,13 @@
       onStatus(false, 'Falta el token: abrí la URL del QR de Dekka');
       return;
     }
-    if (global.EventSource) startSSE();
+    if (global.EventSource) startStream();
     else poll();
   }
+
+  // iOS Safari only applies :active (the pressed look of a button) when the page
+  // listens for touches. An empty listener is enough.
+  document.addEventListener('touchstart', function () {}, false);
 
   global.Hub = {
     token: token,
@@ -159,7 +173,7 @@
     dayKey: dayKey,
     dayLabel: dayLabel,
     untilText: untilText,
-    agoText: agoText,
+    whenText: whenText,
     el: el,
     clear: clear,
     request: request,

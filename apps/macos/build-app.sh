@@ -23,7 +23,9 @@ echo "→ bundling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Dekka"
-cp -R ../web "$APP/Contents/Resources/web"
+# Only what the pages need: the hub refuses other extensions anyway, but the
+# README and dotfiles have no business inside the app.
+rsync -a --exclude 'README.md' --exclude '.*' ../web/ "$APP/Contents/Resources/web/"
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/" \
     -e "s/__VERSION__/$VERSION/" \

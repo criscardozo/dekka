@@ -56,7 +56,8 @@ is optional.
   "weather": { "place": "Buenos Aires" },           // or "latitude" / "longitude"
   "calendar": { "excludedCalendars": ["Cumpleaños"], "lookaheadHours": 36 },
   "ignoredMicApps": ["com.example.dictation"],      // mic use that is not a call
-  "maxNotifications": 30,
+  "hiddenNotificationApps": ["Firefox", "Claude Usage"],  // by shown name or bundle ID
+  "keepAwake": { "from": 8, "to": 20 },             // no idle sleep 08:00–19:59 while a client is connected
   "buttons": [
     { "id": "focus-work", "label": "Trabajo", "icon": "💼",
       "action": { "type": "shortcut", "name": "Foco Trabajo" } },
@@ -72,6 +73,16 @@ is optional.
 
 The starter keypad: Trabajo, No molestar, Sin foco (Focus Shortcuts), Mic on/off
 (input volume toggle), Play/Pausa (Music), Apagar pantalla, Calendario, Claude.
+
+- `hiddenNotificationApps` leaves apps out of the notification count, matching
+  the bundle ID or the name the dashboard shows, ignoring case.
+- `keepAwake` holds a "no idle sleep" power assertion while at least one client
+  is connected and the local hour is in `[from, to)`. The window may wrap
+  midnight (`22` to `6`), and `from == to` means all day. The display still
+  sleeps. Off when absent. The menu shows ☕︎ while it is held, and
+  `pmset -g assertions` lists it as "Dekka: dashboard conectado".
+- `maxNotifications` from earlier versions is ignored: the hub always counts
+  every pending notification.
 
 ## Endpoints
 

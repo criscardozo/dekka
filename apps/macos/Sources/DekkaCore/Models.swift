@@ -9,7 +9,12 @@ public struct DashboardState: Codable, Equatable {
     public var events: [CalendarEvent]
     public var notifications: NotificationsInfo
     public var weather: WeatherInfo?
+    /// Why there is no weather (not configured, place not found, network), for the card.
+    public var weatherError: String?
     public var claude: [ClaudeSession]
+    /// Whether a Claude Code hook has ever reached this hub. Lets the card tell
+    /// "nothing pending" apart from "the hooks are not installed".
+    public var claudeHooks: Bool
     public var focus: FocusInfo
     public var buttons: [ButtonInfo]
 
@@ -20,7 +25,9 @@ public struct DashboardState: Codable, Equatable {
         events: [CalendarEvent],
         notifications: NotificationsInfo,
         weather: WeatherInfo?,
+        weatherError: String? = nil,
         claude: [ClaudeSession],
+        claudeHooks: Bool = false,
         focus: FocusInfo,
         buttons: [ButtonInfo]
     ) {
@@ -30,7 +37,9 @@ public struct DashboardState: Codable, Equatable {
         self.events = events
         self.notifications = notifications
         self.weather = weather
+        self.weatherError = weatherError
         self.claude = claude
+        self.claudeHooks = claudeHooks
         self.focus = focus
         self.buttons = buttons
     }
@@ -141,17 +150,38 @@ public struct NotificationItem: Codable, Equatable {
     }
 }
 
+/// Pending notifications from one app.
+public struct NotificationApp: Codable, Equatable {
+    public var bundleID: String
+    public var name: String
+    public var count: Int
+    /// Delivery time of the newest one.
+    public var latest: Int64
+
+    public init(bundleID: String, name: String, count: Int, latest: Int64) {
+        self.bundleID = bundleID
+        self.name = name
+        self.count = count
+        self.latest = latest
+    }
+}
+
+/// What the clients get about notifications: how many, and from which apps.
+/// Deliberately no titles or bodies: the dashboard shows counts only, and the
+/// text of other people's messages has no reason to cross the LAN in clear.
 public struct NotificationsInfo: Codable, Equatable {
     public var available: Bool
     public var error: String?
-    public var items: [NotificationItem]
+    /// Every pending notification, not just the apps listed.
     public var total: Int
+    /// Newest app first. `apps.map(\.count)` adds up to `total`.
+    public var apps: [NotificationApp]
 
-    public init(available: Bool, error: String? = nil, items: [NotificationItem] = [], total: Int = 0) {
+    public init(available: Bool, error: String? = nil, total: Int = 0, apps: [NotificationApp] = []) {
         self.available = available
         self.error = error
-        self.items = items
         self.total = total
+        self.apps = apps
     }
 }
 
@@ -224,11 +254,15 @@ public struct ButtonInfo: Codable, Equatable {
     public var id: String
     public var label: String
     public var icon: String
+    /// Set when the button cannot work yet (e.g. its Shortcut does not exist):
+    /// the keypad dims it and shows this instead of failing on tap.
+    public var unavailable: String?
 
-    public init(id: String, label: String, icon: String) {
+    public init(id: String, label: String, icon: String, unavailable: String? = nil) {
         self.id = id
         self.label = label
         self.icon = icon
+        self.unavailable = unavailable
     }
 }
 

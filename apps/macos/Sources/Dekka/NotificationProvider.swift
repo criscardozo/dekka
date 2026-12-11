@@ -8,16 +8,22 @@ final class NotificationProvider {
     static let databaseURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Group Containers/group.com.apple.usernoted/db2/db")
 
+    /// Every pending notification, or why they cannot be read.
+    struct Reading: Equatable {
+        var items: [NotificationItem] = []
+        var error: String?
+    }
+
     private var lastSignature: String?
-    private var cached = NotificationsInfo(available: false, error: "Todavía no se leyó")
+    private var cached = Reading(error: "Todavía no se leyó")
     private var nameCache: [String: String] = [:]
 
     /// Re-reads only when the database or its WAL changed since last time.
-    func read(limit: Int) -> NotificationsInfo {
+    func read() -> Reading {
         let signature = fileSignature()
         if signature != nil, signature == lastSignature { return cached }
         lastSignature = signature
-        cached = query(limit: limit)
+        cached = query()
         return cached
     }
 
@@ -38,11 +44,11 @@ final class NotificationProvider {
         return parts.isEmpty ? nil : parts.joined(separator: "|")
     }
 
-    private func query(limit: Int) -> NotificationsInfo {
+    private func query() -> Reading {
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
         guard sqlite3_open_v2(Self.databaseURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
-            return NotificationsInfo(available: false, error: "Sin acceso: dale Acceso total al disco a Dekka")
+            return Reading(error: "Sin acceso: dale Acceso total al disco a Dekka")
         }
         sqlite3_busy_timeout(db, 500)
 
@@ -56,13 +62,12 @@ final class NotificationProvider {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
             let message = String(cString: sqlite3_errmsg(db))
             if message.contains("authorization") || message.contains("not authorized") || message.contains("unable to open") {
-                return NotificationsInfo(available: false, error: "Sin acceso: dale Acceso total al disco a Dekka")
+                return Reading(error: "Sin acceso: dale Acceso total al disco a Dekka")
             }
-            return NotificationsInfo(available: false, error: "Formato de base desconocido: \(message)")
+            return Reading(error: "Formato de base desconocido: \(message)")
         }
 
         var items: [NotificationItem] = []
-        var total = 0
         while sqlite3_step(stmt) == SQLITE_ROW {
             let recID = sqlite3_column_int64(stmt, 0)
             let bundleID = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
@@ -71,13 +76,10 @@ final class NotificationProvider {
             let data = Data(bytes: blob, count: Int(sqlite3_column_bytes(stmt, 2)))
             guard var item = NotificationParser.parse(recordID: recID, bundleID: bundleID, data: data, deliveredDate: delivered)
             else { continue }
-            total += 1
-            if items.count < limit {
-                item.appName = appName(for: item.bundleID, fallback: item.appName)
-                items.append(item)
-            }
+            item.appName = appName(for: item.bundleID, fallback: item.appName)
+            items.append(item)
         }
-        return NotificationsInfo(available: true, items: items, total: total)
+        return Reading(items: items)
     }
 
     /// Raw keys of the newest records, for adapting to schema changes.

@@ -9,26 +9,31 @@ public struct HubConfig: Codable, Equatable {
     public var calendar: CalendarConfig?
     /// Bundle IDs whose microphone use should not count as "on a call" (dictation tools, etc.).
     public var ignoredMicApps: [String]?
-    /// How many notifications to send to clients.
-    public var maxNotifications: Int?
+    /// Apps whose notifications are left out of the count, by bundle ID or by the
+    /// name the dashboard shows (case-insensitive): noisy ones like a browser.
+    public var hiddenNotificationApps: [String]?
+    /// Keep the Mac from idle-sleeping during these hours while a client is
+    /// connected, so the dashboard does not freeze. Off when absent.
+    public var keepAwake: KeepAwakeConfig?
     public var buttons: [ButtonConfig]?
 
     public init(
         port: UInt16? = nil, token: String? = nil, weather: WeatherConfig? = nil,
         calendar: CalendarConfig? = nil, ignoredMicApps: [String]? = nil,
-        maxNotifications: Int? = nil, buttons: [ButtonConfig]? = nil
+        hiddenNotificationApps: [String]? = nil, keepAwake: KeepAwakeConfig? = nil,
+        buttons: [ButtonConfig]? = nil
     ) {
         self.port = port
         self.token = token
         self.weather = weather
         self.calendar = calendar
         self.ignoredMicApps = ignoredMicApps
-        self.maxNotifications = maxNotifications
+        self.hiddenNotificationApps = hiddenNotificationApps
+        self.keepAwake = keepAwake
         self.buttons = buttons
     }
 
     public var effectivePort: UInt16 { port ?? 8787 }
-    public var effectiveMaxNotifications: Int { max(1, maxNotifications ?? 30) }
     public var effectiveButtons: [ButtonConfig] { buttons ?? [] }
 
     public func button(id: String) -> ButtonConfig? {
@@ -48,7 +53,7 @@ public struct HubConfig: Codable, Equatable {
             weather: WeatherConfig(place: nil, latitude: nil, longitude: nil),
             calendar: CalendarConfig(excludedCalendars: [], lookaheadHours: 36),
             ignoredMicApps: [],
-            maxNotifications: 30,
+            hiddenNotificationApps: [],
             buttons: [
                 ButtonConfig(id: "focus-work", label: "Trabajo", icon: "💼",
                              action: .init(type: .shortcut, name: "Foco Trabajo")),
@@ -99,6 +104,24 @@ public struct WeatherConfig: Codable, Equatable {
     }
 }
 
+public struct KeepAwakeConfig: Codable, Equatable {
+    /// Local hours, 0–23. `from` 8 and `to` 20 means 08:00 to 19:59. A window
+    /// that wraps midnight (22 → 6) works; `from == to` means all day.
+    public var from: Int
+    public var to: Int
+
+    public init(from: Int, to: Int) {
+        self.from = from
+        self.to = to
+    }
+
+    public func covers(hour: Int) -> Bool {
+        let f = ((from % 24) + 24) % 24, t = ((to % 24) + 24) % 24
+        if f == t { return true }
+        return f < t ? (f <= hour && hour < t) : (hour >= f || hour < t)
+    }
+}
+
 public struct CalendarConfig: Codable, Equatable {
     /// Calendar titles to leave out (holidays, birthdays, a partner's calendar…).
     public var excludedCalendars: [String]?
@@ -124,6 +147,18 @@ public struct ButtonConfig: Codable, Equatable {
     }
 
     public var info: ButtonInfo { ButtonInfo(id: id, label: label, icon: icon ?? "") }
+
+    /// The keypad entry, dimmed with a reason when the button cannot work yet.
+    /// `shortcuts` is every Shortcut name on the Mac, or nil when unknown (the
+    /// listing failed), in which case nothing is marked.
+    public func info(knownShortcuts shortcuts: Set<String>?) -> ButtonInfo {
+        var info = self.info
+        if action.type == .shortcut, let name = action.name, let shortcuts,
+           !shortcuts.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+            info.unavailable = "Falta el atajo «\(name)» en la app Atajos"
+        }
+        return info
+    }
 }
 
 public enum ActionType: String, Codable, Equatable {
