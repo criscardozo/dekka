@@ -1,0 +1,274 @@
+/*
+ * Laid out for the iPad mini 1 in landscape (1024 × 768 points, Safari 9).
+ * Glanceable: big numbers, colour for state, one line of text per item.
+ * Flexbox only: no grid, no CSS variables, no flex `gap` (all missing in Safari 9).
+ * No -webkit-overflow-scrolling: nothing scrolls, every card shows a fixed amount.
+ */
+
+* { box-sizing: border-box; -webkit-box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #0b0d10;
+  color: #e8eaed;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+body.night #app { opacity: 0.45; }
+
+#app {
+  height: 100%;
+  padding: 16px;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+}
+
+.row {
+  display: -webkit-flex; display: flex;
+  margin-bottom: 14px;
+}
+.row:last-child { margin-bottom: 0; }
+
+.card {
+  background: #15181d;
+  border-radius: 20px;
+  padding: 18px 20px;
+  margin-right: 14px;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+}
+.card:last-child { margin-right: 0; }
+
+.is-empty {
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  text-align: center;
+}
+
+.muted { color: #6b727b; font-size: 20px; }
+.big-icon { font-size: 44px; line-height: 1; margin-bottom: 10px; color: #6b727b; }
+.big-number { font-size: 64px; font-weight: 300; line-height: 1; }
+.card-foot { margin-top: auto; padding-top: 8px; font-size: 16px; color: #6b727b; }
+
+.chip {
+  display: inline-block;
+  font-size: 16px;
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #bdc1c6;
+  margin-top: 10px;
+  -webkit-align-self: flex-start; align-self: flex-start;
+}
+
+.one-line, .status-detail, .app-name, .session-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Top row ---------- */
+
+.row-top { height: 196px; }
+
+.card-clock {
+  -webkit-flex: 1.25; flex: 1.25;
+  -webkit-justify-content: center; justify-content: center;
+}
+.time { font-size: 112px; font-weight: 200; line-height: 1; letter-spacing: -3px; }
+.date { font-size: 22px; color: #9aa0a6; margin-top: 8px; }
+
+.card-status {
+  -webkit-flex: 1; flex: 1;
+  -webkit-justify-content: center; justify-content: center;
+}
+.status-label { font-size: 46px; font-weight: 700; line-height: 1.05; }
+.status-detail { font-size: 22px; margin-top: 8px; opacity: 0.85; }
+.tone-free { background: #10291a; color: #81c995; }
+.tone-meeting { background: #33260a; color: #fdd663; }
+.tone-call { background: #4a1414; color: #ffb4ab; -webkit-animation: pulse 2s infinite; animation: pulse 2s infinite; }
+.chip-focus { background: rgba(197, 185, 255, 0.16); color: #d6ccff; }
+
+@-webkit-keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+
+.card-weather {
+  -webkit-flex: 0.75; flex: 0.75;
+  -webkit-justify-content: center; justify-content: center;
+}
+.weather-top {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+}
+.weather-icon { font-size: 52px; line-height: 1; margin-right: 10px; }
+.weather-temp { font-size: 60px; font-weight: 300; line-height: 1; }
+.weather-range { font-size: 20px; color: #9aa0a6; margin-top: 10px; }
+.card-weather.is-empty .weather-icon { margin: 0 0 10px; opacity: 0.5; }
+
+/* ---------- Main row ---------- */
+
+.row-main {
+  -webkit-flex: 1; flex: 1;
+  min-height: 0;
+}
+
+.card-agenda { -webkit-flex: 1.35; flex: 1.35; }
+.card-notif { -webkit-flex: 0.95; flex: 0.95; }
+.card-claude { -webkit-flex: 0.9; flex: 0.9; }
+
+/* Event tiles */
+
+.tile {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  background: #1b1f25;
+  border-left: 6px solid #8e8e93;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 9px;
+  -webkit-flex-shrink: 0; flex-shrink: 0;
+}
+.tile-now { background: #1f2a3a; }
+.tile-when { width: 92px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.tile-time { font-size: 26px; font-weight: 600; line-height: 1; }
+.tile-now .tile-time { color: #81c995; }
+.tile-countdown { font-size: 15px; color: #fdd663; margin-top: 4px; }
+.tile-day { font-size: 15px; color: #7c838c; margin-top: 4px; }
+.tile-main { -webkit-flex: 1; flex: 1; min-width: 0; }
+.tile-title {
+  font-size: 21px;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tile-badge {
+  margin-left: 10px;
+  font-size: 15px;
+  color: #8ab4f8;
+  background: rgba(138, 180, 248, 0.15);
+  border-radius: 10px;
+  padding: 4px 9px;
+}
+.progress { height: 5px; background: #2a2f36; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.progress-fill { height: 100%; background: #81c995; }
+
+/* Notifications */
+
+.notif-head {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: baseline; align-items: baseline;
+  margin-bottom: 12px;
+}
+.notif-caption { font-size: 20px; color: #9aa0a6; margin-left: 10px; }
+.app-row {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid #22262d;
+}
+.app-name { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 21px; }
+.app-count {
+  font-size: 18px;
+  font-weight: 700;
+  min-width: 34px;
+  text-align: center;
+  padding: 2px 10px;
+  border-radius: 14px;
+  background: #8ab4f8;
+  color: #0b0d10;
+  margin-left: 10px;
+}
+
+/* Claude */
+
+.claude-head {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  margin-bottom: 14px;
+}
+.claude-mark { font-size: 34px; line-height: 1; margin-right: 10px; }
+.claude-headline { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.tone-alert { background: #3a2a06; color: #fdd663; box-shadow: inset 0 0 0 2px #f9ab00; }
+.tone-turn { background: #13223a; color: #a8c7fa; }
+.tone-busy { color: #9aa0a6; }
+.tone-idle { color: #6b727b; }
+
+.session {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  padding: 7px 0;
+}
+.dot { width: 12px; height: 12px; border-radius: 6px; margin-right: 10px; -webkit-flex-shrink: 0; flex-shrink: 0; background: #5f6368; }
+.session-needs_input .dot { background: #f9ab00; }
+.session-finished .dot { background: #8ab4f8; }
+.session-name { font-size: 21px; color: #e8eaed; min-width: 0; }
+
+/* ---------- Keypad ---------- */
+
+.keypad { height: 96px; margin-right: -12px; }
+.key {
+  -webkit-flex: 1; flex: 1;
+  margin-right: 12px;
+  border: 0;
+  border-radius: 18px;
+  background: #181c22;
+  color: #e8eaed;
+  font-family: inherit;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  -webkit-appearance: none;
+  touch-action: manipulation;
+  outline: none;
+  min-width: 0;
+}
+.key:active { background: #262b33; -webkit-transform: scale(0.96); transform: scale(0.96); }
+.key-icon { font-size: 34px; line-height: 1; }
+.key-label { font-size: 13px; color: #9aa0a6; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; }
+.key-busy { background: #1f2a3a; }
+.key-ok { background: #10291a; }
+.key-error { background: #3a1414; }
+
+/* ---------- Overlay ---------- */
+
+.offline {
+  position: fixed;
+  left: 50%;
+  bottom: 124px;
+  width: 560px;
+  margin-left: -280px;
+  text-align: center;
+  background: #4a1414;
+  color: #ffdad6;
+  font-size: 18px;
+  padding: 14px 20px;
+  border-radius: 16px;
+}
+.toast { background: #2a2f36; color: #e8eaed; }
+.hidden { display: none; }
+
+/* ---------- Portrait: same cards, smaller type ---------- */
+
+@media (orientation: portrait) {
+  .row-top { height: 170px; }
+  .time { font-size: 76px; letter-spacing: -2px; }
+  .date { font-size: 18px; }
+  .status-label { font-size: 34px; }
+  .status-detail { font-size: 18px; }
+  .weather-temp { font-size: 44px; }
+  .weather-icon { font-size: 38px; }
+  .row-main { -webkit-flex-direction: column; flex-direction: column; }
+  .row-main .card { margin-right: 0; margin-bottom: 14px; -webkit-flex: 1; flex: 1; }
+  .row-main .card:last-child { margin-bottom: 0; }
+  .keypad { height: 84px; }
+}

@@ -14,6 +14,12 @@ The iPad shows:
 
 The phone shows one thing, full screen: **free**, **in a meeting** or **on a call**.
 
+| | |
+|---|---|
+| 🖥 Hub | [`apps/macos`](apps/macos) — the menu bar app (Swift, SwiftPM, macOS 14.4+): data sources, state, HTTP + SSE server, button actions, QR pairing |
+| 🌐 Clients | [`apps/web`](apps/web) — the iPad dashboard and the phone status page: plain ES5 + flexbox, no build step, served by the hub |
+| 🪝 Hook | `scripts/claude-hook.sh` — Claude Code hook that forwards events to the hub |
+
 ## How it works
 
 Nearly everything worth showing can only be read on the Mac: the calendar, the
@@ -67,6 +73,18 @@ framework: a few LAN clients, no dependencies, full control over streaming.
 **Dates travel as epoch milliseconds**, because old Safari parses ISO 8601
 strings inconsistently.
 
+## Quick start
+
+```sh
+cd apps/macos
+swift test                 # logic tests
+./build-app.sh --install   # build, sign, copy to ~/Applications, relaunch
+```
+
+Then follow the [setup checklist](#setup-checklist). Building, configuration and
+endpoints are in [`apps/macos/README.md`](apps/macos/README.md); the pages are
+described in [`apps/web/README.md`](apps/web/README.md).
+
 ## What each feature relies on
 
 ### Notifications
@@ -86,7 +104,7 @@ notifications (Slack, Mail…) come from the same place.
 
 The format is undocumented and Apple changes it between macOS releases. This is
 the riskiest part of the project. `GET /api/debug/notifications` (from the Mac
-only) dumps the raw keys of the newest records, to adapt the parser when it breaks.
+only, see [the hub's endpoints](apps/macos/README.md#endpoints)) dumps the raw keys of the newest records, to adapt the parser when it breaks.
 
 ### Meetings and "on a call"
 
@@ -105,13 +123,13 @@ event's URL, location or notes.
 
 ### Claude Code
 
-Claude Code hooks call `scripts/claude-hook.sh`, which posts the event JSON to the
+Claude Code hooks call `scripts/claude-hook.sh` (at the repo root), which posts the event JSON to the
 hub with a 1 s timeout and always exits 0, so it can never slow Claude down or
 make it fail.
 
 | Hook event | Shown as |
 |---|---|
-| `Notification` (permission prompt, question, idle) | **Te necesita** (amber, the panel lights up) |
+| `Notification` (permission prompt, question, idle) | **Te necesita** (amber, the card lights up) |
 | `Stop` (turn finished) | **Tu turno** |
 | `UserPromptSubmit`, `PostToolUse` | **Trabajando…** |
 | `SessionEnd` | removed |
@@ -121,7 +139,7 @@ Sessions untouched for 8 h are dropped, because closing a terminal never sends
 
 ### Buttons
 
-A tap on the iPad sends a request to the hub, which runs the button's action:
+Configured in `~/.config/dekka/config.json`, see [Configuration](apps/macos/README.md#configuration). A tap on the iPad sends a request to the hub, which runs the button's action:
 
 | Type | Runs | Speed |
 |---|---|---|
@@ -155,30 +173,13 @@ fading trail behind it, so it reads as moving. The menu bar glyph is the same ri
 in monochrome, and the number of lit cathodes is your status: **one** when free,
 **three** in a meeting, **the whole ring** on a call.
 
-The artwork is code (`Sources/DekkaCore/DekatronArt.swift`). `swift run IconGen`
-renders the macOS `.icns`, the iOS and Android home-screen icons and a preview sheet
-at `build/icon-preview.png`.
-
-## Build and run
-
-```sh
-swift test                      # logic tests (DekkaCore)
-scripts/build-app.sh            # release build into ./build, signed
-scripts/build-app.sh --install  # build, sign, copy to ~/Applications, relaunch
-swift run IconGen               # re-render the icons after editing DekatronArt.swift
-```
-
-The app is signed with the personal Apple Development certificate (team
-`FA737M2U79`, bundle ID `dev.cardozo.dekka`). The stable signature matters: macOS
-ties Calendar and Full Disk Access grants to it, so ad-hoc signing would make you
-grant them again after every build.
-
-First launch creates `~/.config/dekka/config.json` with a random token and a
-starter keypad, and asks for Calendar access.
+The artwork is code (`apps/macos/Sources/DekkaCore/DekatronArt.swift`). `swift run
+IconGen` in `apps/macos` renders the macOS `.icns`, the iOS and Android home-screen
+icons in `apps/web/icons/` and a preview sheet at `apps/macos/build/icon-preview.png`.
 
 ## Setup checklist
 
-1. **Install**: `scripts/build-app.sh --install`. Menu bar → *Abrir al iniciar
+1. **Install**: `apps/macos/build-app.sh --install`. Menu bar → *Abrir al iniciar
    sesión* to start it at login.
 2. **Calendar**: accept the prompt (or menu → Permisos → Calendario).
 3. **Full Disk Access**: System Settings → Privacy & Security → Full Disk Access →
@@ -221,71 +222,6 @@ Add to `~/.claude/settings.json`. The paths assume the repo lives at `~/dev/pers
 ```
 
 `DEKKA_PORT` overrides the port the hook posts to (default 8787).
-
-## Configuration
-
-`~/.config/dekka/config.json`, then menu → **Recargar configuración**. Every field
-is optional.
-
-```jsonc
-{
-  "port": 8787,
-  "token": "…",                                     // generated on first run
-  "weather": { "place": "Buenos Aires" },           // or "latitude" / "longitude"
-  "calendar": { "excludedCalendars": ["Cumpleaños"], "lookaheadHours": 36 },
-  "ignoredMicApps": ["com.example.dictation"],      // mic use that is not a call
-  "maxNotifications": 30,
-  "buttons": [
-    { "id": "focus-work", "label": "Trabajo", "icon": "💼",
-      "action": { "type": "shortcut", "name": "Foco Trabajo" } },
-    { "id": "slack", "label": "Slack", "icon": "💬",
-      "action": { "type": "open", "target": "/Applications/Slack.app" } },
-    { "id": "lock", "label": "Bloquear", "icon": "🔒",
-      "action": { "type": "shell", "command": "pmset displaysleepnow" } },
-    { "id": "music", "label": "Play", "icon": "⏯️",
-      "action": { "type": "applescript", "script": "tell application \"Music\" to playpause" } }
-  ]
-}
-```
-
-The starter keypad: Trabajo, No molestar, Sin foco (Focus Shortcuts), Mic on/off
-(input volume toggle), Play/Pausa (Music), Apagar pantalla, Calendario, Claude.
-
-## Endpoints
-
-| Route | Auth | Purpose |
-|---|---|---|
-| `GET /`, `/status`, static files | none | the pages and icons |
-| `GET /events` | token | Server-Sent Events stream of the state |
-| `GET /api/state` | token | state as JSON (polling fallback) |
-| `POST /api/action/{id}` | token | run a button |
-| `POST /claude` | token or local tool | Claude Code hook events |
-| `GET /api/debug/notifications` | token, from a local tool | raw keys of the newest notification records |
-
-The token goes in `?token=` or `Authorization: Bearer`, and every route that
-reveals state or runs an action needs it, even from the Mac itself. Otherwise any
-local process could read notifications through Dekka without Full Disk Access of
-its own, including processes of another user on the same Mac.
-
-The one exception is `POST /claude`, so the hook needs no secret. It only takes
-status in and reads nothing back. A request counts as a local tool when it comes
-over loopback, carries a `Host` of `localhost`, `127.0.0.1` or `[::1]`, and has no
-`Origin` header. A loopback socket alone is not enough: a web page open on the Mac
-can post to localhost (CSRF), and a page whose domain re-resolves to 127.0.0.1 can
-read the answers (DNS rebinding). Browsers give themselves away through `Origin`
-or through their own domain in `Host`.
-
-## Project layout
-
-- `Sources/DekkaCore`: models, parsing, state logic and the artwork. No AppKit;
-  covered by tests.
-- `Sources/Dekka`: the menu bar app, data providers, HTTP server, actions, the
-  pairing window.
-- `Sources/IconGen`: renders the icons.
-- `web/`: the iPad dashboard (`index.html`, `dashboard.js`, `dashboard.css`), the
-  phone page (`status.html`) and `common.js`, shared by both.
-- `scripts/`: `build-app.sh` and `claude-hook.sh`.
-- `Support/`: `Info.plist` template and the generated `AppIcon.icns`.
 
 ## Status
 

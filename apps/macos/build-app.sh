@@ -3,10 +3,10 @@
 # certificate. A stable signature matters: macOS ties privacy grants (Calendar,
 # Full Disk Access) to it, so ad-hoc signing would make you re-grant on every build.
 #
-#   scripts/build-app.sh            # build into ./build
-#   scripts/build-app.sh --install  # build, copy to ~/Applications and relaunch
+#   apps/macos/build-app.sh            # build into apps/macos/build
+#   apps/macos/build-app.sh --install  # build, copy to ~/Applications and relaunch
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"                  # apps/macos; the web clients live in ../web
 
 TEAM_ID="FA737M2U79"                  # Personal Team (cardozocristian@gmail.com)
 BUNDLE_ID="dev.cardozo.dekka"
@@ -23,7 +23,7 @@ echo "→ bundling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Dekka"
-cp -R web "$APP/Contents/Resources/web"
+cp -R ../web "$APP/Contents/Resources/web"
 cp Support/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 sed -e "s/__BUNDLE_ID__/$BUNDLE_ID/" \
     -e "s/__VERSION__/$VERSION/" \

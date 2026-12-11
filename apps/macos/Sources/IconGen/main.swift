@@ -1,12 +1,16 @@
 // Renders Dekka's icons from DekatronArt. Run after changing the artwork:
 //   swift run IconGen
-// Writes Support/AppIcon.icns, web/icons/*.png and build/icon-preview.png.
+// Writes Support/AppIcon.icns, ../web/icons/*.png and build/icon-preview.png,
+// relative to apps/macos wherever it is run from.
 import CoreGraphics
 import CoreText
 import DekkaCore
 import Foundation
 
-let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+/// apps/macos, found from this file (Sources/IconGen/main.swift) so the output
+/// does not depend on the current directory.
+let root = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 let fm = FileManager.default
 
 func write(_ data: Data?, to url: URL) {
@@ -35,7 +39,7 @@ precondition(iconutil.terminationStatus == 0, "iconutil failed")
 // Web: iOS home screen and Android.
 for (name, px) in [("apple-touch-icon.png", 180), ("icon-192.png", 192), ("icon-512.png", 512)] {
     write(DekatronArt.png(pixels: px) { DekatronArt.drawIcon(in: $0, size: $1, variant: .fullBleed) },
-          to: root.appendingPathComponent("web/icons/\(name)"))
+          to: root.appendingPathComponent("../web/icons/\(name)").standardizedFileURL)
 }
 
 // Preview sheet.
@@ -97,4 +101,4 @@ let preview = DekatronArt.png(pixels: Int(W)) { ctx, _ in
     }
 }
 write(preview, to: root.appendingPathComponent("build/icon-preview.png"))
-print("✓ Support/AppIcon.icns, web/icons/, build/icon-preview.png")
+print("✓ Support/AppIcon.icns, ../web/icons/, build/icon-preview.png")

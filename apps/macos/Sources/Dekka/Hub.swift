@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import DekkaCore
 
 /// Owns the state: polls the providers, builds `DashboardState`, pushes it to every
@@ -157,8 +158,14 @@ final class Hub {
         RequestAuth.allows(request, isLoopback: client.isLoopback, token: token, access: access)
     }
 
+    /// One line per request, without the query string (it carries the token).
+    /// Watch it with: log stream --predicate 'subsystem == "dev.cardozo.dekka"' --level info
+    private static let requestLog = Logger(subsystem: "dev.cardozo.dekka", category: "http")
+
     private func handle(_ request: HTTPRequest, _ client: ClientConnection) {
         let path = request.path
+        let agent = request.headers["user-agent"].map { String($0.prefix(140)) } ?? "-"
+        Self.requestLog.info("\(request.method, privacy: .public) \(path, privacy: .public) from \(client.remoteAddress, privacy: .public) · \(agent, privacy: .public)")
 
         switch (request.method, path) {
         case ("GET", "/events"):
@@ -220,7 +227,8 @@ final class Hub {
         ))
     }
 
-    /// The bundled `Resources/web` in the .app; `DEKKA_WEB_DIR` or `./web` while developing.
+    /// The bundled `Resources/web` in the .app; while developing, `DEKKA_WEB_DIR`, or
+    /// `apps/web` found from `swift run` in apps/macos or from the repo root.
     private static func locateWebRoot() -> URL {
         if let override = ProcessInfo.processInfo.environment["DEKKA_WEB_DIR"] {
             return URL(fileURLWithPath: override)
@@ -229,6 +237,10 @@ final class Hub {
            FileManager.default.fileExists(atPath: bundled.appendingPathComponent("index.html").path) {
             return bundled
         }
-        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("web")
+        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let candidates = ["../web", "apps/web"].map { cwd.appendingPathComponent($0).standardizedFileURL }
+        return candidates.first {
+            FileManager.default.fileExists(atPath: $0.appendingPathComponent("index.html").path)
+        } ?? candidates[0]
     }
 }

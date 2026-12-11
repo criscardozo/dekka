@@ -2,6 +2,21 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <script>
+    /* Shows JavaScript errors on screen: there is no Web Inspector for iOS 9. */
+    window.onerror = function (message, source, line) {
+      var box = document.getElementById('js-errors');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'js-errors';
+        box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;background:#b3261e;color:#fff;' +
+          'font:14px/1.4 Menlo,monospace;padding:10px 14px;white-space:pre-wrap;';
+        (document.body || document.documentElement).appendChild(box);
+      }
+      var file = String(source || '').split('/').pop().split('?')[0];
+      box.appendChild(document.createTextNode('Error: ' + message + ' (' + file + ':' + line + ')\n'));
+    };
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
